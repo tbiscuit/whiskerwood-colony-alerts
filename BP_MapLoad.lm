@@ -1,0 +1,104 @@
+blueprint BP_MapLoad : Actor at /Game/Mods/ColonyAlerts/BP_MapLoad
+
+var AlertSound: SoundBase = /Game/Audio/misc/wavs/foghorn_Cue_2.foghorn_Cue_2
+// Notices already announced. The game can report the same notice more than once.
+var Seen: set<int>
+// Attacks still going on.
+var Attacks: set<int>
+var AttackBanner: WBP_AlertBanner
+var TradeBanner: WBP_AlertBanner
+var Tries: int = 0
+
+// Runs each time a colony loads, behind the loading screen.
+on ReceiveBeginPlay {
+    let api = ModAPI.GetModAPI()
+    api.onLoadingFinished.bind(Connect)
+    api.onOptionChanged.bind(OptionChanged)
+}
+
+fn Log(message: string) {
+    ModAPI.GetModAPI().LogMessage("ColonyAlerts: " + message, true)
+}
+
+fn Connect() {
+    let ocean = cast(GameplayStatics.GetActorOfClass(NauticalOcean), NauticalOcean)
+    if ocean == none {
+        Tries += 1
+        if Tries < 10 {
+            KismetSystemLibrary.K2_SetTimerDelegate(Connect, 2.0, false)
+        } else {
+            Log("no ocean found, naval alerts will not work")
+        }
+        return
+    }
+    ocean.OnNoticeChange.bind(NoticeChanged)
+    ocean.OnNoticeClear.bind(NoticeCleared)
+    Log("listening for naval notices")
+}
+
+fn OptionChanged(optionId: string, value: string) {
+    if optionId == "ColonyAlerts.attack" {
+        Log("attack alerts set to " + value)
+        if value == "Off" {
+            CloseAttackBanner()
+        }
+    } else if optionId == "ColonyAlerts.trade" {
+        Log("trade alerts set to " + value)
+        if value == "Off" && TradeBanner != none {
+            TradeBanner.Dismiss()
+        }
+    }
+}
+
+// Other notice types (shakedown, starving, shipLost) are only logged.
+// Comparing strings ignores case, so the game's exact capitals don't matter.
+fn NoticeChanged(noticeData: NauticalNotice) {
+    if Seen.Contains(noticeData.noticeId) {
+        return
+    }
+    Seen.Add(noticeData.noticeId)
+
+    let kind = string(noticeData.noticeType)
+    Log("notice " + string(noticeData.noticeId) + " type " + kind)
+    if KismetStringLibrary.EqualEqual_StriStri(kind, "underattack") {
+        Attacks.Add(noticeData.noticeId)
+        if Enabled("ColonyAlerts.attack") {
+            GameplayStatics.PlaySound2D(AlertSound)
+            CloseAttackBanner()
+            AttackBanner = create_widget(WBP_AlertBanner)
+            AttackBanner.PresentUntilHandled("SHIP UNDER ATTACK!", 120.0)
+        }
+    } else if KismetStringLibrary.EqualEqual_StriStri(kind, "tradeReady") {
+        if Enabled("ColonyAlerts.trade") {
+            GameplayStatics.PlaySound2D(AlertSound)
+            if TradeBanner != none {
+                TradeBanner.Dismiss()
+            }
+            TradeBanner = create_widget(WBP_AlertBanner)
+            // Below the attack banner's place, so that neither hides the other.
+            TradeBanner.PresentBriefly("A SHIP IS READY TO TRADE", 200.0)
+        }
+    }
+}
+
+// The game can give a cleared notice's id to a later one.
+fn NoticeCleared(clearedNotice: int) {
+    Seen.Remove(clearedNotice)
+    if Attacks.Contains(clearedNotice) {
+        Attacks.Remove(clearedNotice)
+        Log("attack notice " + string(clearedNotice) + " cleared")
+        if Attacks.Length() == 0 {
+            CloseAttackBanner()
+        }
+    }
+}
+
+fn CloseAttackBanner() {
+    if AttackBanner != none {
+        AttackBanner.Dismiss()
+    }
+}
+
+fn Enabled(optionId: string) -> bool {
+    return ModAPI.GetModAPI().ReadModOptionValue(optionId, "On") == "On"
+}

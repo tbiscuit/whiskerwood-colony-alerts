@@ -1,0 +1,11 @@
+"workshopitem"
+{
+	"appid" "2489330"
+	"publishedfileid" "0"
+	"contentfolder" "/absolute/path/to/content"
+	"previewfile" "/absolute/path/to/preview.jpg"
+	"visibility" "2"
+	"title" "Colony Alerts"
+	"description" "text of description.txt"
+	"changenote" "0.2.0: first upload"
+}

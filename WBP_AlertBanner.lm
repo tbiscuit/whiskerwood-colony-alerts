@@ -1,0 +1,68 @@
+blueprint WBP_AlertBanner : UserWidget at /Game/Mods/ColonyAlerts/WBP_AlertBanner
+
+widget Strip: Border(BrushColor: "#a01818e6", Padding: Margin(Left: 60, Top: 16, Right: 60, Bottom: 16)) {
+    widget Label: TextBlock(Text: "Naval alert", ColorAndOpacity: "#ffffff")
+}
+
+var Dismissed: bool = false
+var WasInView: bool = false
+
+// Shows the banner at the top centre of the screen, `top` units down.
+fn Place(message: string, top: float) {
+    Label.SetText(text(message))
+    AddToViewport(100)
+    // Position first: it resets the anchors to the top left.
+    SetPositionInViewport(Vector2D(X: 0.0, Y: top), false)
+    SetAnchorsInViewport(Anchors(Minimum: Vector2D(X: 0.5, Y: 0.0), Maximum: Vector2D(X: 0.5, Y: 0.0)))
+    SetAlignmentInViewport(Vector2D(X: 0.5, Y: 0.0))
+    // Never block the player's clicks.
+    SetVisibility(ESlateVisibility.HitTestInvisible)
+}
+
+fn Dismiss() {
+    Dismissed = true
+    RemoveFromParent()
+}
+
+// Stays for 5 seconds.
+event PresentBriefly(message: string, top: float) {
+    Place(message, top)
+    KismetSystemLibrary.Delay(5.0)
+    Dismiss()
+}
+
+// Stays until Dismiss is called or the player enters the navy view.
+event PresentUntilHandled(message: string, top: float) {
+    Place(message, top)
+    WasInView = InNavyView()
+    if WasInView {
+        // Already looking at the navy view, so a short reminder is enough.
+        KismetSystemLibrary.Delay(5.0)
+        Dismiss()
+        return
+    }
+    while !Dismissed {
+        KismetSystemLibrary.Delay(0.25)
+        if !Dismissed {
+            if InNavyView() {
+                ModAPI.GetModAPI().LogMessage("ColonyAlerts: navy view opened, attack banner closed", true)
+                Dismiss()
+            }
+        }
+    }
+}
+
+// The game has no event for this that mods can use. Its navy tool and the tool's HUD should both exist only
+// in the navy view; needing both means it still works if one of them turns out to be kept around.
+fn InNavyView() -> bool {
+    if GameplayStatics.GetActorOfClass(NavyTool) == none {
+        return false
+    }
+    let huds = WidgetBlueprintLibrary.GetAllWidgetsOfClass(NavyHudBase, false)
+    for hud in huds.FoundWidgets {
+        if hud.IsVisible() {
+            return true
+        }
+    }
+    return false
+}

@@ -1,0 +1,10 @@
+blueprint BP_Startup : Actor at /Game/Mods/ColonyAlerts/BP_Startup
+
+// Runs once per game launch, at the first main menu.
+on ReceiveBeginPlay {
+    let api = ModAPI.GetModAPI()
+    let choices: array<string> = ["On", "Off"]
+    api.RegisterModOptions("ColonyAlerts.attack", "Colony Alerts: Ship under attack", choices, "On", "Plays a foghorn and shows a banner until the attack is over or you open the navy view.")
+    api.RegisterModOptions("ColonyAlerts.trade", "Colony Alerts: Ship ready to trade", choices, "On", "Plays a foghorn and shows a banner for 5 seconds.")
+    api.LogMessage("ColonyAlerts: started, options registered", true)
+}
