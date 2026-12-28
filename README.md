@@ -13,7 +13,11 @@ Each alert can be turned off under **Settings > Mods**. Both are on by default.
 
 Tested on game version 0.7.216.0. English only for now.
 
-## Install by hand
+## Install
+
+On Steam, subscribe on the [Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3865176559).
+
+### By hand
 
 Copy `ColonyAlerts.pak` and `ColonyAlerts.uplugin` into `%localappdata%\Whiskerwood\Saved\mods\ColonyAlerts\`.
 Don't combine this with a Steam Workshop subscription to the same mod.
