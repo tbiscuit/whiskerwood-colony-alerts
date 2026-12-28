@@ -7,4 +7,6 @@ Turn each alert on or off under Settings > Mods. Both are on by default.
 
 Tested on game version 0.7.216.0. English only for now.
 
+[b]AI use[/b]: This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the foghorn is the game's own.
+
 Created using the Whiskerwood modkit https://github.com/Whiskerwood-Modding/Whiskerwood-Project

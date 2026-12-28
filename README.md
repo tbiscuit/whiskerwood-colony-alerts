@@ -29,6 +29,10 @@ Don't combine this with a Steam Workshop subscription to the same mod.
 
 Include the lines starting with `ColonyAlerts:` from `%localappdata%\Whiskerwood\Saved\Logs\modlog.txt`.
 
+## AI use
+
+This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the foghorn is the game's own.
+
 ## Credits
 
 Created using the Whiskerwood modkit https://github.com/Whiskerwood-Modding/Whiskerwood-Project
