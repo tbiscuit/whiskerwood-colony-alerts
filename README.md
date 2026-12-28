@@ -7,6 +7,8 @@ A [Whiskerwood](https://store.steampowered.com/app/2489330/) mod that makes impo
 | Ship under attack | Foghorn, and a red banner until the attack is over or you open the navy view (5 seconds if you're already in it) |
 | Ship ready to trade | Foghorn, and a red banner for 5 seconds |
 
+The banner hides while the pause, settings, save or load menu is open, and comes back afterwards if it still applies.
+
 Each alert can be turned off under **Settings > Mods**. Both are on by default.
 
 Tested on game version 0.7.216.0. English only for now.

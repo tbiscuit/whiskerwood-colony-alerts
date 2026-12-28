@@ -3,6 +3,8 @@ Makes important events hard to miss, with a foghorn and a banner at the top of t
 [b]Ship under attack[/b]: the banner stays until the attack is over or you open the navy view.
 [b]Ship ready to trade[/b]: the banner shows for 5 seconds.
 
+Banners hide while the pause, settings, save or load menu is open.
+
 Turn each alert on or off under Settings > Mods. Both are on by default.
 
 Tested on game version 0.7.216.0. English only for now.

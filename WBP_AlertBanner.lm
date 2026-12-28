@@ -5,7 +5,9 @@ widget Strip: Border(BrushColor: "#a01818e6", Padding: Margin(Left: 60, Top: 16,
 }
 
 var Dismissed: bool = false
-var WasInView: bool = false
+// True while a game menu is open.
+var HiddenByMenu: bool = false
+var TimeLeft: float = 0.0
 
 // Shows the banner at the top centre of the screen, `top` units down.
 fn Place(message: string, top: float) {
@@ -27,29 +29,70 @@ fn Dismiss() {
 // Stays for 5 seconds.
 event PresentBriefly(message: string, top: float) {
     Place(message, top)
-    KismetSystemLibrary.Delay(5.0)
+    TimeLeft = 5.0
+    HideBehindMenus()
+    while !Dismissed && TimeLeft > 0.0 {
+        KismetSystemLibrary.Delay(0.25)
+        HideBehindMenus()
+        // Time spent hidden doesn't count.
+        if !HiddenByMenu {
+            TimeLeft -= 0.25
+        }
+    }
     Dismiss()
 }
 
 // Stays until Dismiss is called or the player enters the navy view.
 event PresentUntilHandled(message: string, top: float) {
-    Place(message, top)
-    WasInView = InNavyView()
-    if WasInView {
+    if InNavyView() {
         // Already looking at the navy view, so a short reminder is enough.
-        KismetSystemLibrary.Delay(5.0)
-        Dismiss()
+        PresentBriefly(message, top)
         return
     }
+    Place(message, top)
+    HideBehindMenus()
     while !Dismissed {
         KismetSystemLibrary.Delay(0.25)
         if !Dismissed {
+            HideBehindMenus()
             if InNavyView() {
                 ModAPI.GetModAPI().LogMessage("ColonyAlerts: navy view opened, attack banner closed", true)
                 Dismiss()
             }
         }
     }
+}
+
+// Hides the banner while a game menu is open and shows it again afterwards.
+// Uses opacity because a collapsed widget may stop ticking, and then it could never come back.
+fn HideBehindMenus() {
+    let open = MenuOpen()
+    if open == HiddenByMenu {
+        return
+    }
+    HiddenByMenu = open
+    if open {
+        SetRenderOpacity(0.0)
+        ModAPI.GetModAPI().LogMessage("ColonyAlerts: menu opened, banner hidden", true)
+    } else {
+        SetRenderOpacity(1.0)
+        ModAPI.GetModAPI().LogMessage("ColonyAlerts: menu closed, banner shown again", true)
+    }
+}
+
+// The pause menu, and the settings, save and load screens it opens. Other full-screen views, such as the tech
+// tree, don't count. Checked by name, so that the mod still loads if a game update renames one of them.
+fn MenuOpen() -> bool {
+    let views = WidgetBlueprintLibrary.GetAllWidgetsOfClass(ArcoView, false)
+    for view in views.FoundWidgets {
+        if view.IsVisible() {
+            let kind = KismetSystemLibrary.GetClassDisplayName(GameplayStatics.GetObjectClass(view))
+            if KismetStringLibrary.Contains(kind, "PauseMenu") || KismetStringLibrary.Contains(kind, "SettingsView") || KismetStringLibrary.Contains(kind, "SaveLoadGamePanel") {
+                return true
+            }
+        }
+    }
+    return false
 }
 
 // The game has no event for this that mods can use. Its navy tool and the tool's HUD should both exist only
