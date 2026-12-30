@@ -6,10 +6,15 @@ A [Whiskerwood](https://store.steampowered.com/app/2489330/) mod that makes impo
 |---|---|
 | Ship under attack | Foghorn, and a red banner until the attack is over or you open the navy view (5 seconds if you're already in it) |
 | Ship ready to trade | Foghorn, and a red banner for 5 seconds |
+| Low fuel | At dawn, a softer sound and a red banner for 10 seconds, such as "LOW FUEL: less than 2 days" |
+
+The low fuel alert compares your fuel with the most your colony used in one of the last 3 days. By default it warns below
+2 days of fuel; you can choose 1, 2, 3 or 5. In summer it waits until less than 1 day is left. A colony that hasn't used
+any fuel gets no warning.
 
 The banner hides while the pause, settings, save or load menu is open, and comes back afterwards if it still applies.
 
-Each alert can be turned off under **Settings > Mods**. Both are on by default.
+Each alert can be turned off under **Settings > Mods**. All are on by default.
 
 Tested on game version 0.7.216.0. English only for now.
 
@@ -37,7 +42,7 @@ Include the lines starting with `ColonyAlerts:` from `%localappdata%\Whiskerwood
 
 ## AI use
 
-This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the foghorn is the game's own.
+This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the sounds are the game's own.
 
 ## Credits
 

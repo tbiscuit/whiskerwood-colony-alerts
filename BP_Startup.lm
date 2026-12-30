@@ -6,5 +6,8 @@ on ReceiveBeginPlay {
     let choices: array<string> = ["On", "Off"]
     api.RegisterModOptions("ColonyAlerts.attack", "Colony Alerts: Ship under attack", choices, "On", "Plays a foghorn and shows a banner until the attack is over or you open the navy view.")
     api.RegisterModOptions("ColonyAlerts.trade", "Colony Alerts: Ship ready to trade", choices, "On", "Plays a foghorn and shows a banner for 5 seconds.")
+    api.RegisterModOptions("ColonyAlerts.fuel", "Colony Alerts: Low fuel", choices, "On", "At dawn, warns for 10 seconds if fuel is running low for what your colony has been using.")
+    let days: array<string> = ["1", "2", "3", "5"]
+    api.RegisterModOptions("ColonyAlerts.fuelDays", "Colony Alerts: Low fuel, days left", days, "2", "Warn when there is less fuel than this many days of use. In summer the warning always waits until less than 1 day is left.")
     api.LogMessage("ColonyAlerts: started, options registered", true)
 }

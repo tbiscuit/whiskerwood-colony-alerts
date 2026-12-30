@@ -1,12 +1,18 @@
 blueprint BP_MapLoad : Actor at /Game/Mods/ColonyAlerts/BP_MapLoad
 
 var AlertSound: SoundBase = /Game/Audio/misc/wavs/foghorn_Cue_2.foghorn_Cue_2
+var FuelSound: SoundBase = /Game/Audio/Commission_Sounds/cues/notification_badEvent_Cue.notification_badEvent_Cue
 // Notices already announced. The game can report the same notice more than once.
 var Seen: set<int>
 // Attacks still going on.
 var Attacks: set<int>
+// True for 3 seconds after the last attack notice clears. The game often clears one too early and raises it again.
+var AttackEnding: bool = false
 var AttackBanner: WBP_AlertBanner
 var TradeBanner: WBP_AlertBanner
+var FuelBanner: WBP_AlertBanner
+// The day that onDayStart last reported.
+var Today: int = 0
 var Tries: int = 0
 
 // Runs each time a colony loads, behind the loading screen.
@@ -14,6 +20,7 @@ on ReceiveBeginPlay {
     let api = ModAPI.GetModAPI()
     api.onLoadingFinished.bind(Connect)
     api.onOptionChanged.bind(OptionChanged)
+    api.onDayStart.bind(DayStarted)
 }
 
 fn Log(message: string) {
@@ -47,6 +54,11 @@ fn OptionChanged(optionId: string, value: string) {
         if value == "Off" && TradeBanner != none {
             TradeBanner.Dismiss()
         }
+    } else if optionId == "ColonyAlerts.fuel" {
+        Log("fuel alerts set to " + value)
+        if value == "Off" && FuelBanner != none {
+            FuelBanner.Dismiss()
+        }
     }
 }
 
@@ -62,7 +74,11 @@ fn NoticeChanged(noticeData: NauticalNotice) {
     Log("notice " + string(noticeData.noticeId) + " type " + kind)
     if KismetStringLibrary.EqualEqual_StriStri(kind, "underattack") {
         Attacks.Add(noticeData.noticeId)
-        if Enabled("ColonyAlerts.attack") {
+        if AttackEnding {
+            // The same attack goes on: keep the banner as it is, without another foghorn.
+            AttackEnding = false
+            Log("attack notice returned, banner kept")
+        } else if Enabled("ColonyAlerts.attack") {
             GameplayStatics.PlaySound2D(AlertSound)
             CloseAttackBanner()
             AttackBanner = create_widget(WBP_AlertBanner)
@@ -76,7 +92,7 @@ fn NoticeChanged(noticeData: NauticalNotice) {
             }
             TradeBanner = create_widget(WBP_AlertBanner)
             // Below the attack banner's place, so that neither hides the other.
-            TradeBanner.PresentBriefly("A SHIP IS READY TO TRADE", 200.0)
+            TradeBanner.PresentBriefly("A SHIP IS READY TO TRADE", 200.0, 5.0)
         }
     }
 }
@@ -88,8 +104,18 @@ fn NoticeCleared(clearedNotice: int) {
         Attacks.Remove(clearedNotice)
         Log("attack notice " + string(clearedNotice) + " cleared")
         if Attacks.Length() == 0 {
-            CloseAttackBanner()
+            AttackEnding = true
+            // Setting it again restarts the 3 seconds.
+            KismetSystemLibrary.K2_SetTimerDelegate(EndAttack, 3.0, false)
         }
+    }
+}
+
+fn EndAttack() {
+    if AttackEnding {
+        AttackEnding = false
+        Log("attack over, banner closed")
+        CloseAttackBanner()
     }
 }
 
@@ -101,4 +127,71 @@ fn CloseAttackBanner() {
 
 fn Enabled(optionId: string) -> bool {
     return ModAPI.GetModAPI().ReadModOptionValue(optionId, "On") == "On"
+}
+
+fn DayStarted(day: int) {
+    Today = day
+    // Gives the game time to close yesterday's statistics.
+    KismetSystemLibrary.K2_SetTimerDelegate(CheckFuel, 2.0, false)
+}
+
+// Compares the fuel in stock with what the colony uses in a day. A colony that uses no fuel gets no alert.
+fn CheckFuel() {
+    let found = ArcoSystems.GetArcoSys()
+    let sys = found.ReturnValue
+    if sys == none {
+        Log("no colony found, fuel not checked")
+        return
+    }
+    let stock = sys.m_playerBank.GetResourceCount("fuel")
+    // The highest of the last 3 days: after running out, yesterday's use alone would be 0 and hide the problem.
+    let use = 0
+    for daysAgo in 1..3 {
+        use = KismetMathLibrary.Max(use, FuelUsed(sys, daysAgo))
+    }
+    let season = Season(sys)
+    let limit = 1
+    if season != "summer" {
+        limit = KismetMathLibrary.Max(1, int(ModAPI.GetModAPI().ReadModOptionValue("ColonyAlerts.fuelDays", "2")))
+    }
+    // The same as stock / use < limit, without dividing by 0.
+    let low = use > 0 && stock < use * limit
+    Log("day " + string(Today) + " season " + season + ", fuel " + string(stock) + ", daily use " + string(use) + ", limit " + string(limit) + " days, low: " + string(low))
+
+    if !low {
+        return
+    }
+    if !Enabled("ColonyAlerts.fuel") {
+        return
+    }
+    let days = stock / use + 1
+    let message = if days == 1 { "LOW FUEL: less than 1 day" } else { "LOW FUEL: less than " + string(days) + " days" }
+    GameplayStatics.PlaySound2D(FuelSound)
+    if FuelBanner != none {
+        FuelBanner.Dismiss()
+    }
+    FuelBanner = create_widget(WBP_AlertBanner)
+    // Below the trade banner's place.
+    FuelBanner.PresentBriefly(message, 280.0, 10.0)
+}
+
+// Fuel burned that day. Fuel traded away or lost doesn't count. The game stores what is used as negative numbers.
+fn FuelUsed(sys: ArcoSystems, daysAgo: int) -> int {
+    let flows = sys.m_statistics.GetStatsForDaysIntoPast(daysAgo).resourcesSummary.m_resourceFlows
+    let industry = flows[EStatResourceFlowType.CONSUMED_INDUSTRY].counts["fuel"]
+    let whiskers = flows[EStatResourceFlowType.CONSUMED_AGENT].counts["fuel"]
+    return KismetMathLibrary.Abs_Int(industry + whiskers)
+}
+
+// "spring", "summer", "fall" or "winter". Empty if unknown, which counts as cold: better a needless warning than none.
+fn Season(sys: ArcoSystems) -> string {
+    // A text key such as season.winter, so it's the same in every language.
+    let info = sys.GetHeatDebugInfo(sys.m_worldTime.m_day)
+    let known: array<string> = ["spring", "summer", "fall", "winter"]
+    for candidate in known {
+        if KismetStringLibrary.Contains(info.seasonStr, candidate) {
+            return candidate
+        }
+    }
+    return ""
 }

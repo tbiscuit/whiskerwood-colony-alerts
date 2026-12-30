@@ -26,10 +26,10 @@ fn Dismiss() {
     RemoveFromParent()
 }
 
-// Stays for 5 seconds.
-event PresentBriefly(message: string, top: float) {
+// Stays for the given number of seconds.
+event PresentBriefly(message: string, top: float, seconds: float) {
     Place(message, top)
-    TimeLeft = 5.0
+    TimeLeft = seconds
     HideBehindMenus()
     while !Dismissed && TimeLeft > 0.0 {
         KismetSystemLibrary.Delay(0.25)
@@ -46,7 +46,7 @@ event PresentBriefly(message: string, top: float) {
 event PresentUntilHandled(message: string, top: float) {
     if InNavyView() {
         // Already looking at the navy view, so a short reminder is enough.
-        PresentBriefly(message, top)
+        PresentBriefly(message, top, 5.0)
         return
     }
     Place(message, top)

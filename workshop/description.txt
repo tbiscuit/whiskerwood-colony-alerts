@@ -1,14 +1,15 @@
-Makes important events hard to miss, with a foghorn and a banner at the top of the screen.
+Makes important events hard to miss, with a sound and a banner at the top of the screen.
 
 [b]Ship under attack[/b]: the banner stays until the attack is over or you open the navy view.
 [b]Ship ready to trade[/b]: the banner shows for 5 seconds.
+[b]Low fuel[/b]: at dawn, a softer sound and a 10-second banner if your fuel won't last, judged by what your colony has been using. Choose how many days ahead to be warned. In summer it waits until less than 1 day is left.
 
 Banners hide while the pause, settings, save or load menu is open.
 
-Turn each alert on or off under Settings > Mods. Both are on by default.
+Turn each alert on or off under Settings > Mods. All are on by default.
 
 Tested on game version 0.7.216.0. English only for now.
 
-[b]AI use[/b]: This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the foghorn is the game's own.
+[b]AI use[/b]: This mod's code and text were written with AI (Claude, by Anthropic). I decided what it should do and tested it in the game. It contains no AI-generated art or sound: the sounds are the game's own.
 
 Created using the Whiskerwood modkit https://github.com/Whiskerwood-Modding/Whiskerwood-Project

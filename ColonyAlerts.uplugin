@@ -1,7 +1,7 @@
 {
 	"Name": "Colony Alerts",
 	"Description": "More visible alerting for important events like \"ship under attack\"",
-	"Version": "0.2.1",
+	"Version": "0.3.0",
 	"CreatedBy": "te_y_galleta",
 	"EngineVersion": "5.8"
 }
