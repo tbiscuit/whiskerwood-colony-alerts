@@ -23,8 +23,12 @@ on ReceiveBeginPlay {
     api.onDayStart.bind(DayStarted)
 }
 
+// There is no ModAPI in the unit tests, so nothing is logged there.
 fn Log(message: string) {
-    ModAPI.GetModAPI().LogMessage("ColonyAlerts: " + message, true)
+    let api = ModAPI.GetModAPI()
+    if api != none {
+        api.LogMessage("ColonyAlerts: " + message, true)
+    }
 }
 
 fn Connect() {
@@ -62,39 +66,58 @@ fn OptionChanged(optionId: string, value: string) {
     }
 }
 
-// Other notice types (shakedown, starving, shipLost) are only logged.
-// Comparing strings ignores case, so the game's exact capitals don't matter.
 fn NoticeChanged(noticeData: NauticalNotice) {
-    if Seen.Contains(noticeData.noticeId) {
+    let kind = string(noticeData.noticeType)
+    let action = DecideNotice(noticeData.noticeId, kind, Enabled("ColonyAlerts.attack"), Enabled("ColonyAlerts.trade"))
+    if action == "repeat" {
         return
     }
-    Seen.Add(noticeData.noticeId)
-
-    let kind = string(noticeData.noticeType)
     Log("notice " + string(noticeData.noticeId) + " type " + kind)
+    if action == "keep" {
+        Log("attack notice returned, same attack")
+    } else if action == "attack" {
+        GameplayStatics.PlaySound2D(AlertSound)
+        CloseAttackBanner()
+        AttackBanner = create_widget(WBP_AlertBanner)
+        AttackBanner.PresentUntilHandled("SHIP UNDER ATTACK!", 120.0)
+    } else if action == "trade" {
+        GameplayStatics.PlaySound2D(AlertSound)
+        if TradeBanner != none {
+            TradeBanner.Dismiss()
+        }
+        TradeBanner = create_widget(WBP_AlertBanner)
+        // Below the attack banner's place, so that neither hides the other.
+        TradeBanner.PresentBriefly("A SHIP IS READY TO TRADE", 200.0, 5.0)
+    }
+}
+
+// Remembers the notice and returns what to do about it:
+//   "repeat"  already announced
+//   "attack"  show the attack alert
+//   "keep"    the same attack goes on: keep the banner as it is, without another foghorn
+//   "trade"   show the trade alert
+//   "none"    only log it: the alert is off, or it's another type (shakedown, starving, shipLost)
+// Comparing strings ignores case, so the game's exact capitals don't matter.
+fn DecideNotice(id: int, kind: string, attackOn: bool, tradeOn: bool) -> string {
+    if Seen.Contains(id) {
+        return "repeat"
+    }
+    Seen.Add(id)
     if KismetStringLibrary.EqualEqual_StriStri(kind, "underattack") {
-        Attacks.Add(noticeData.noticeId)
+        Attacks.Add(id)
         if AttackEnding {
-            // The same attack goes on: keep the banner as it is, without another foghorn.
             AttackEnding = false
-            Log("attack notice returned, banner kept")
-        } else if Enabled("ColonyAlerts.attack") {
-            GameplayStatics.PlaySound2D(AlertSound)
-            CloseAttackBanner()
-            AttackBanner = create_widget(WBP_AlertBanner)
-            AttackBanner.PresentUntilHandled("SHIP UNDER ATTACK!", 120.0)
+            return "keep"
+        }
+        if attackOn {
+            return "attack"
         }
     } else if KismetStringLibrary.EqualEqual_StriStri(kind, "tradeReady") {
-        if Enabled("ColonyAlerts.trade") {
-            GameplayStatics.PlaySound2D(AlertSound)
-            if TradeBanner != none {
-                TradeBanner.Dismiss()
-            }
-            TradeBanner = create_widget(WBP_AlertBanner)
-            // Below the attack banner's place, so that neither hides the other.
-            TradeBanner.PresentBriefly("A SHIP IS READY TO TRADE", 200.0, 5.0)
+        if tradeOn {
+            return "trade"
         }
     }
+    return "none"
 }
 
 // The game can give a cleared notice's id to a later one.
@@ -126,7 +149,16 @@ fn CloseAttackBanner() {
 }
 
 fn Enabled(optionId: string) -> bool {
-    return ModAPI.GetModAPI().ReadModOptionValue(optionId, "On") == "On"
+    return Option(optionId, "On") == "On"
+}
+
+// The option's value, or the fallback in the unit tests, where there is no ModAPI.
+fn Option(optionId: string, fallback: string) -> string {
+    let api = ModAPI.GetModAPI()
+    if api == none {
+        return fallback
+    }
+    return api.ReadModOptionValue(optionId, fallback)
 }
 
 fn DayStarted(day: int) {
@@ -150,12 +182,9 @@ fn CheckFuel() {
         use = KismetMathLibrary.Max(use, FuelUsed(sys, daysAgo))
     }
     let season = Season(sys)
-    let limit = 1
-    if season != "summer" {
-        limit = KismetMathLibrary.Max(1, int(ModAPI.GetModAPI().ReadModOptionValue("ColonyAlerts.fuelDays", "2")))
-    }
-    // The same as stock / use < limit, without dividing by 0.
-    let low = use > 0 && stock < use * limit
+    let limit = FuelLimit(season, int(Option("ColonyAlerts.fuelDays", "2")))
+    let message = FuelWarning(stock, use, limit)
+    let low = message != ""
     Log("day " + string(Today) + " season " + season + ", fuel " + string(stock) + ", daily use " + string(use) + ", limit " + string(limit) + " days, low: " + string(low))
 
     if !low {
@@ -164,8 +193,6 @@ fn CheckFuel() {
     if !Enabled("ColonyAlerts.fuel") {
         return
     }
-    let days = stock / use + 1
-    let message = if days == 1 { "LOW FUEL: less than 1 day" } else { "LOW FUEL: less than " + string(days) + " days" }
     GameplayStatics.PlaySound2D(FuelSound)
     if FuelBanner != none {
         FuelBanner.Dismiss()
@@ -173,6 +200,27 @@ fn CheckFuel() {
     FuelBanner = create_widget(WBP_AlertBanner)
     // Below the trade banner's place.
     FuelBanner.PresentBriefly(message, 280.0, 10.0)
+}
+
+// Warn below this many days of fuel. In summer always 1, whatever the player chose.
+fn FuelLimit(season: string, chosenDays: int) -> int {
+    if season == "summer" {
+        return 1
+    }
+    return KismetMathLibrary.Max(1, chosenDays)
+}
+
+// The banner's text, or empty if there is enough fuel.
+fn FuelWarning(stock: int, use: int, limit: int) -> string {
+    // The same as stock / use >= limit, without dividing by 0.
+    if use <= 0 || stock >= use * limit {
+        return ""
+    }
+    let days = stock / use + 1
+    if days == 1 {
+        return "LOW FUEL: less than 1 day"
+    }
+    return "LOW FUEL: less than " + string(days) + " days"
 }
 
 // Fuel burned that day. Fuel traded away or lost doesn't count. The game stores what is used as negative numbers.
@@ -183,13 +231,16 @@ fn FuelUsed(sys: ArcoSystems, daysAgo: int) -> int {
     return KismetMathLibrary.Abs_Int(industry + whiskers)
 }
 
-// "spring", "summer", "fall" or "winter". Empty if unknown, which counts as cold: better a needless warning than none.
 fn Season(sys: ArcoSystems) -> string {
     // A text key such as season.winter, so it's the same in every language.
-    let info = sys.GetHeatDebugInfo(sys.m_worldTime.m_day)
+    return SeasonName(sys.GetHeatDebugInfo(sys.m_worldTime.m_day).seasonStr)
+}
+
+// "spring", "summer", "fall" or "winter". Empty if unknown, which counts as cold: better a needless warning than none.
+fn SeasonName(key: string) -> string {
     let known: array<string> = ["spring", "summer", "fall", "winter"]
     for candidate in known {
-        if KismetStringLibrary.Contains(info.seasonStr, candidate) {
+        if KismetStringLibrary.Contains(key, candidate) {
             return candidate
         }
     }

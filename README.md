@@ -36,6 +36,12 @@ Don't combine this with a Steam Workshop subscription to the same mod.
 4. Right-click the mod folder in the editor and choose `Cook & Install`. The mod uses pak chunk 1; change it in
    `PAL_ColonyAlerts` if another of your mods uses the same one.
 
+### Tests
+
+`UE=/path/to/engine tests/run.sh` builds the Blueprints and runs the unit tests in `tests/` (Linux, about 30 seconds, no
+game needed). Add `--no-build` if they are already built. Close the editor first. The tests cover when to alert, not how
+the alerts look or sound.
+
 ## Reporting a problem
 
 Include the lines starting with `ColonyAlerts:` from `%localappdata%\Whiskerwood\Saved\Logs\modlog.txt`.
